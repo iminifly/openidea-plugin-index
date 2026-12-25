@@ -14,6 +14,9 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Download and replace
         run: |
           curl -fL --retry 3 \
@@ -34,9 +37,7 @@ jobs:
               text,
           )
 
-          # 校验 JSON 合法
           json.loads(new_text)
-
           path.write_text(new_text, encoding="utf-8")
           print(f"Replaced {count} URLs")
           PY
