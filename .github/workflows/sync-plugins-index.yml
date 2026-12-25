@@ -1,0 +1,59 @@
+name: Sync plugins-index
+
+on:
+  schedule:
+    # UTC 时间；北京时间 = UTC + 8
+    # 每天北京时间 09:00 执行
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and replace
+        run: |
+          curl -fL --retry 3 \
+            "https://github.com/l0ng-ai/openidea/releases/latest/download/plugins-index.json" \
+            -o plugins-index.json
+
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          path = Path("plugins-index.json")
+          text = path.read_text(encoding="utf-8")
+
+          new_text, count = re.subn(
+              r"(?<!https://gh-proxy\.org/)https://github\.com",
+              "https://gh-proxy.org/https://github.com",
+              text,
+          )
+
+          # 校验 JSON 合法
+          json.loads(new_text)
+
+          path.write_text(new_text, encoding="utf-8")
+          print(f"Replaced {count} URLs")
+          PY
+
+      - name: Ensure latest release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest \
+              --title "Latest plugins index" \
+              --notes "Auto-updated plugins index"
+          fi
+
+      - name: Replace release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload latest plugins-index.json \
+            --clobber
